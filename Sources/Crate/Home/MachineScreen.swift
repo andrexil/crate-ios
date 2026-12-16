@@ -531,7 +531,7 @@ struct MachineScreen: View {
         }
         // Already running this VM (the screen reopened), or another one.
         guard !runner.isRunning else { return }
-        runner.start(machine, region: region)
+        runner.start(machine, region: region, budget: jit.budget)
         store.markStarted(machine)
     }
 

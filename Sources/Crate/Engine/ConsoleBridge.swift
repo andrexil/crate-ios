@@ -22,7 +22,10 @@ final class ConsoleBridge: @unchecked Sendable {
     /// The serial console is the machine's first and only console.
     private let index: UInt32 = 0
 
+    /// PL011 normally sends one byte per callback. Once full, overwrite the
+    /// oldest byte in place and put the bytes in order only on reconnect.
     private var shown: [UInt8] = []
+    private var oldest = 0
     private var unsent: [UInt8] = []
     private var flushScheduled = false
     private var typed: [UInt8] = []
@@ -60,6 +63,7 @@ final class ConsoleBridge: @unchecked Sendable {
     func reset() {
         lock.withLock {
             shown.removeAll()
+            oldest = 0
             unsent.removeAll()
             typed.removeAll()
             logPending.removeAll()
@@ -90,7 +94,12 @@ final class ConsoleBridge: @unchecked Sendable {
         let replay = lock.withLock { () -> [UInt8] in
             self.sink = sink
             unsent.removeAll()
-            return shown
+            guard oldest != 0 else { return shown }
+            var replay: [UInt8] = []
+            replay.reserveCapacity(shown.count)
+            replay.append(contentsOf: shown[oldest...])
+            replay.append(contentsOf: shown[..<oldest])
+            return replay
         }
         if !replay.isEmpty { sink(replay) }
     }
@@ -128,10 +137,30 @@ final class ConsoleBridge: @unchecked Sendable {
 
     // MARK: - crate's side, on the guest's threads
 
+    /// Called under the console lock. Never retain the guest's buffer.
+    private func remember(_ bytes: UnsafeBufferPointer<UInt8>) {
+        if bytes.count <= Self.keep - shown.count {
+            shown.append(contentsOf: bytes)
+            return
+        }
+        if bytes.count >= Self.keep {
+            shown = Array(bytes.suffix(Self.keep))
+            oldest = 0
+            return
+        }
+        for byte in bytes {
+            if shown.count < Self.keep {
+                shown.append(byte)
+            } else {
+                shown[oldest] = byte
+                oldest = (oldest + 1) % Self.keep
+            }
+        }
+    }
+
     private func output(_ bytes: UnsafeBufferPointer<UInt8>) {
         lock.withLock {
-            shown.append(contentsOf: bytes)
-            if shown.count > Self.keep { shown.removeFirst(shown.count - Self.keep) }
+            remember(bytes)
             if logged < Self.keep, AppLog.isOn {
                 logPending.append(contentsOf: bytes)
                 logged += bytes.count
@@ -141,7 +170,11 @@ final class ConsoleBridge: @unchecked Sendable {
                 }
             }
             guard sink != nil else { return }
-            unsent.append(contentsOf: bytes)
+            if bytes.count == 1 {
+                unsent.append(bytes[0])
+            } else {
+                unsent.append(contentsOf: bytes)
+            }
             if !flushScheduled {
                 flushScheduled = true
                 DispatchQueue.main.async { self.flush() }

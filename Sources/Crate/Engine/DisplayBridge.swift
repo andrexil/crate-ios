@@ -29,7 +29,7 @@ final class DisplayBridge: @unchecked Sendable {
     /// The machine's one display.
     private let index: UInt32 = 0
 
-    private var pixels: UnsafeMutableRawPointer?
+    private var pixels = Data()
     private var width = 0
     private var height = 0
     private var flushScheduled = false
@@ -60,10 +60,6 @@ final class DisplayBridge: @unchecked Sendable {
                 guard let context, let frame else { return }
                 Unmanaged<DisplayBridge>.fromOpaque(context).takeUnretainedValue().take(frame.pointee)
             })
-    }
-
-    deinit {
-        pixels?.deallocate()
     }
 
     func attach(machine: OpaquePointer) {
@@ -232,8 +228,7 @@ final class DisplayBridge: @unchecked Sendable {
     @MainActor
     private func forgetScreen() {
         let sinks = lock.withLock { () -> [@MainActor (CGImage?) -> Void] in
-            pixels?.deallocate()
-            pixels = nil
+            pixels = Data()
             width = 0
             height = 0
             return Array(self.sinks.values)
@@ -326,23 +321,32 @@ final class DisplayBridge: @unchecked Sendable {
         guard let source = frame.pixels else { return }
         lock.withLock {
             let w = Int(frame.width), h = Int(frame.height)
-            var dirtyX = Int(frame.dirty_x), dirtyY = Int(frame.dirty_y)
-            var dirtyW = Int(frame.dirty_width), dirtyH = Int(frame.dirty_height)
-            if w != width || h != height || pixels == nil {
-                // A new size: take the whole frame.
-                pixels?.deallocate()
-                pixels = UnsafeMutableRawPointer.allocate(byteCount: w * h * 4, alignment: 16)
+            let stride = Int(frame.stride)
+            guard w > 0, h > 0, stride >= w * 4, h <= Int.max / stride else { return }
+            let resized = w != width || h != height
+            let x = resized ? 0 : Int(frame.dirty_x)
+            let y = resized ? 0 : Int(frame.dirty_y)
+            let columns = resized ? w : min(Int(frame.dirty_width), w - x)
+            let rows = resized ? h : min(Int(frame.dirty_height), h - y)
+            guard columns > 0, rows > 0 else { return }
+            if resized {
                 width = w
                 height = h
-                (dirtyX, dirtyY, dirtyW, dirtyH) = (0, 0, w, h)
                 AppLog.write("display: \(w)x\(h)")
             }
-            guard let pixels, dirtyW > 0, dirtyH > 0 else { return }
-            let stride = Int(frame.stride)
-            for row in dirtyY..<min(dirtyY + dirtyH, h) {
-                let from = source.advanced(by: row * stride + dirtyX * 4)
-                let to = pixels.advanced(by: (row * w + dirtyX) * 4)
-                to.copyMemory(from: from, byteCount: min(dirtyW, w - dirtyX) * 4)
+            if columns == w && rows == h && stride == w * 4 {
+                // A whole frame replaces the old one in one copy.
+                pixels = Data(bytes: source, count: stride * h)
+            } else {
+                if resized { pixels = Data(count: w * h * 4) }
+                pixels.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+                    guard let base = buffer.baseAddress else { return }
+                    for row in y..<(y + rows) {
+                        let from = source.advanced(by: row * stride + x * 4)
+                        let to = base.advanced(by: (row * w + x) * 4)
+                        to.copyMemory(from: from, byteCount: columns * 4)
+                    }
+                }
             }
             guard !sinks.isEmpty, !flushScheduled else { return }
             flushScheduled = true
@@ -350,7 +354,7 @@ final class DisplayBridge: @unchecked Sendable {
         }
     }
 
-    /// One picture for both viewers: it's the copy that costs.
+    /// Both viewers receive the same immutable picture.
     @MainActor
     private func flush() {
         let sinks = lock.withLock { () -> [@MainActor (CGImage?) -> Void] in
@@ -372,29 +376,28 @@ final class DisplayBridge: @unchecked Sendable {
     func pretend(_ image: CGImage) {
         defer { flush() }
         lock.withLock {
-            pixels?.deallocate()
             width = image.width
             height = image.height
-            pixels = UnsafeMutableRawPointer.allocate(byteCount: width * height * 4, alignment: 16)
-            let context = CGContext(data: pixels, width: width, height: height, bitsPerComponent: 8,
-                                    bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            pixels = Data(count: width * height * 4)
+            pixels.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+                let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+                context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
         }
     }
     #endif
 
-    /// The screen so far, as a picture: a copy, so crate can keep drawing.
+    /// Capture the dimensions and pixels together. Data's value semantics
+    /// let the GPU thread keep drawing while a viewer holds this picture.
     private func picture() -> CGImage? {
-        lock.withLock {
-            guard let pixels, width > 0, height > 0 else { return nil }
-            let data = Data(bytes: pixels, count: width * height * 4) as CFData
-            guard let provider = CGDataProvider(data: data) else { return nil }
-            // Red, green, blue, unused: as crate lays a pixel out.
-            return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                           bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                           bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-                           provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        }
+        let (data, width, height) = lock.withLock { (pixels, self.width, self.height) }
+        guard width > 0, height > 0, let provider = CGDataProvider(data: data as CFData) else { return nil }
+        // Red, green, blue, unused: as crate lays a pixel out.
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                       bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }

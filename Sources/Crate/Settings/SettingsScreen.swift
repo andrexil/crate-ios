@@ -10,7 +10,7 @@ struct SettingsScreen: View {
 
     @AppStorage(SettingsKey.jitMethod) private var jitMethod = JITMethod.standard.rawValue
     @AppStorage(SettingsKey.jitAtLaunch) private var jitAtLaunch = true
-    @AppStorage(SettingsKey.codeRegionMB) private var codeRegionMB = CodeRegion.standard
+    @AppStorage(SettingsKey.codeRegionMB) private var codeRegionMB: Int?
     @AppStorage(SettingsKey.logsEnabled) private var logsEnabled = true
     @AppStorage(SettingsKey.logsTrackMemory) private var trackMemory = true
     @AppStorage(SettingsKey.vulkanDriver) private var vulkanDriver = VulkanDriver.kosmicKrisp.rawValue
@@ -79,8 +79,9 @@ struct SettingsScreen: View {
             }
             Toggle("Turn on JIT when crate opens", isOn: $jitAtLaunch)
             Picker("Code region", selection: $codeRegionMB) {
+                Text("Automatic (\(jit.automaticMB) MB)").tag(nil as Int?)
                 ForEach(CodeRegion.choices, id: \.self) { mb in
-                    Text("\(mb) MB").tag(mb)
+                    Text("\(mb) MB").tag(Optional(mb))
                 }
             }
             .pickerStyle(.menu)
@@ -123,7 +124,7 @@ struct SettingsScreen: View {
         case .stikDebug:
             parts.append("StikDebug opens, asks you to confirm, then brings you back to crate.")
         }
-        parts.append("crate needs JIT to run a VM. The code region is the memory set aside for translated code, claimed once per launch, so a change applies the next time crate opens.")
+        parts.append("Automatic reserves up to 128 MB per virtual CPU for translated code and leaves the savings available to iOS. Changes take effect the next time crate opens.")
         return parts.joined(separator: "\n\n")
     }
 

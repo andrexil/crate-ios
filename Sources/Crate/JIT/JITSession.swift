@@ -42,6 +42,8 @@ final class JITSession {
 
     /// The region itself, for the engine, once claimed.
     private(set) var region: crate_code_region?
+    let automaticMB: Int
+    private(set) var budget: CodeRegion
 
     var isOn: Bool {
         if case .on = state { return true }
@@ -79,7 +81,10 @@ final class JITSession {
     /// Whether Built-in StikJIT has a pairing, for Settings' Set Up JIT row.
     private(set) var isPaired = PairingFile.exists
 
-    init() {
+    init(largestCPUCount: Int) {
+        let automatic = CodeRegion.automaticMB(largestCPUCount: CodeRegion.usableCPUs(largestCPUCount))
+        automaticMB = automatic
+        budget = CodeRegion(automaticMB: automatic, selectedMB: nil)
         // The built-in helper's word that it's about to attach, which stops
         // crate: the overlay goes up first (`attachingNoticed`).
         let observer = Unmanaged.passUnretained(self).toOpaque()
@@ -135,7 +140,9 @@ final class JITSession {
     func check() async {
         if case .on = state { return }
         state = .checking
-        let sizeMB = UserDefaults.standard.object(forKey: SettingsKey.codeRegionMB) as? Int ?? CodeRegion.standard
+        let selected = UserDefaults.standard.object(forKey: SettingsKey.codeRegionMB) as? Int
+        let request = CodeRegion(automaticMB: automaticMB, selectedMB: selected)
+        let sizeMB = request.sizeMB
         let prepared = await Task.detached(priority: .userInitiated) {
             Self.prepare(sizeMB: sizeMB)
         }.value
@@ -157,6 +164,7 @@ final class JITSession {
         let (state, region) = await Task.detached(priority: .userInitiated) {
             Self.finish(mapped, needsAuthorization: needsAuthorization)
         }.value
+        self.budget = request
         self.state = state
         self.region = region
         if needsAuthorization {

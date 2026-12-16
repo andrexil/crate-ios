@@ -29,17 +29,16 @@ enum DeviceProfile {
         isHighPerformance && physicalRAMGB >= 16 ? 8 : 6
     }
 
-    /// What fits of the memory iOS lets crate have right now, in MiB.
-    /// High-performance iPads keep a quarter of the spare budget for GPU and
-    /// JIT allocations instead of the half the older devices reserve, so an M1
-    /// iPad Pro can give the VM several GB more at the same jetsam headroom.
-    static func memoryLimitMiB(available: Int, askedGB: Int) -> Int {
+    /// What fits of the memory iOS lets crate have right now, in MiB:
+    /// everything left after a 768 MiB reserve for the app and GPU, plus any
+    /// JIT-region savings crate holds back for iOS (`extraHeadroomMiB`).
+    /// Rounded down to an even number of MiB, as the engine requires, with
+    /// 1 GiB always available.
+    static func memoryLimitMiB(available: Int, askedGB: Int, extraHeadroomMiB: Int = 0) -> Int {
         let asked = askedGB * 1024
         guard available > 0 else { return asked }
-        let headroom = isHighPerformance ? max(1024, available / 8) : 768
-        let spare = max(0, available - headroom)
-        let usable = isHighPerformance ? spare * 3 / 4 : spare / 2
-        let fits = max(1024, usable / 2 * 2)
+        let spare = max(0, available - 768 - extraHeadroomMiB)
+        let fits = max(1024, spare / 2 * 2)
         return min(asked, fits)
     }
 }

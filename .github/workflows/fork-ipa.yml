@@ -28,10 +28,12 @@ jobs:
         run: |
           git clone --depth 1 --branch audio-capture https://github.com/andrexil/crate.git "$RUNNER_TEMP/crate"
           CRATE_DIR="$RUNNER_TEMP/crate" ./Scripts/build-crate.sh
-      - name: Unit tests for the playback inbox
+      - name: Unit tests for the playback inbox and code-region sizing
         run: |
           swiftc Sources/Crate/Engine/AudioInbox.swift Tests/AudioInboxTests.swift -o "$RUNNER_TEMP/inbox-tests"
           "$RUNNER_TEMP/inbox-tests"
+          swiftc Sources/Crate/Model/JIT.swift Sources/Crate/Model/DeviceProfile.swift Tests/CodeRegionTests.swift -o "$RUNNER_TEMP/region-tests"
+          "$RUNNER_TEMP/region-tests"
       - name: Build unsigned IPA
         run: |
           Scripts/build-ipa.sh "$RUNNER_TEMP/out/crate-unsigned.ipa"
