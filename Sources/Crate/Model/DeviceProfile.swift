@@ -5,8 +5,8 @@
 import Foundation
 
 /// Defaults tuned to the iPad or iPhone crate runs on. M1-class iPads (8 cores,
-/// 8 GiB or more: iPad Pro M1 11/12.9, iPad Air M1) get more vCPUs and may use
-/// more of the memory iOS leaves free than the 4-core defaults crate shipped.
+/// 8 GiB or more: iPad Pro M1 11/12.9, iPad Air M1) get more vCPUs and a
+/// larger default memory limit than the 4-core defaults crate shipped.
 enum DeviceProfile {
     static let cores = ProcessInfo.processInfo.activeProcessorCount
     static let physicalRAMGB = Int(ProcessInfo.processInfo.physicalMemory >> 30)

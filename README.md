@@ -235,6 +235,10 @@ engine checkout and install Rust with rustup before building:
     git clone -b audio-capture https://github.com/andrexil/crate.git
     CRATE_DIR="$PWD/crate" ./Scripts/build-crate.sh
 
+The engine builds with fat LTO and `-C target-cpu=apple-a14` (M1/A14-class
+features such as LSE atomics) for its arm64 slices; set `CRATE_GENERIC_CPU=1`
+for a generic arm64 engine that also runs on older devices.
+
     ./Scripts/fetch-frameworks.sh  # idevice, libslirp and GLib, the GPU stack
     ./Scripts/fetch-stikjit.sh     # StikJIT 2.0.1
     ./Scripts/build-crate.sh       # build the engine from CRATE_DIR
