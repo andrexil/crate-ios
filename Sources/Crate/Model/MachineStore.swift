@@ -29,7 +29,14 @@ final class MachineStore {
             for machine in saved where !machines.contains(machine) {
                 AppLog.write("store: removed \(machine.name), which has no files")
             }
-            if machines.count != saved.count { save() }
+            var changed = machines.count != saved.count
+            let limit = DeviceProfile.maxGuestMemoryGB
+            for index in machines.indices where machines[index].memoryGB > limit {
+                AppLog.write("store: capping \(machines[index].name) memory to \(limit) GB on this device")
+                machines[index].memoryGB = limit
+                changed = true
+            }
+            if changed { save() }
         } else {
             machines = []
         }

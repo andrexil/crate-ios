@@ -92,7 +92,7 @@ struct MachineSettingsSheet: View {
     /// The guest learns its memory as it boots, so a change waits for the next
     /// start: a running VM keeps what it started with.
     private var memoryFooter: String {
-        var text = "The most memory the VM may use. A change applies the next time the VM starts."
+        var text = "The most memory the VM may use. A change applies the next time the VM starts. This \(UIDevice.current.localizedModel) gives a VM up to \(DeviceProfile.maxGuestMemoryGB) GB so iOS and the GPU keep room."
         if let limit = MemoryReport().limit, UInt64(current.memoryGB) << 30 > limit {
             text += " crate can only claim \(Format.memory(limit)) on this \(UIDevice.current.localizedModel), so the VM gets less."
         }

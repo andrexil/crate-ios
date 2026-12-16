@@ -204,9 +204,10 @@ final class MachineRunner {
 
         init(vm: Machine, files: GuestFiles, display: DisplayBridge, budget: CodeRegion, claimedMiB: Int) {
             cpus = CodeRegion.usableCPUs(vm.cpuCount)
-            memoryMiB = budget.guestMiB(askedGB: vm.memoryGB,
-                                         availableMiB: Int(os_proc_available_memory() >> 20),
-                                         claimedMiB: claimedMiB)
+            memoryMiB = min(budget.guestMiB(askedGB: vm.memoryGB,
+                                             availableMiB: Int(os_proc_available_memory() >> 20),
+                                             claimedMiB: claimedMiB),
+                            DeviceProfile.maxGuestMemoryMiB)
             kernel = files.kernel.path
             initrd = files.initrd.path
             disk = files.disk.path

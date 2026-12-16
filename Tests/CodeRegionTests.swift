@@ -6,6 +6,10 @@
 @main
 enum CodeRegionTests {
     static func main() {
+        precondition(DeviceProfile.memoryClassGB(forPhysicalBytes: 7_885_258_752) == 8)
+        precondition(DeviceProfile.memoryClassGB(forPhysicalBytes: 16 << 30) == 16)
+        precondition(DeviceProfile.memoryClassGB(forPhysicalBytes: 5_500_000_000) == 6)
+        precondition(DeviceProfile.memoryClassGB(forPhysicalBytes: 4 << 30) == 4)
         precondition(CodeRegion.usableCPUs(8, active: 5) == 4)
         precondition(CodeRegion.usableCPUs(4, active: 1) == 1)
         precondition(CodeRegion.usableCPUs(4, active: 10) == 4)

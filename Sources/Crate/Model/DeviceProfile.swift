@@ -5,15 +5,26 @@
 import Foundation
 
 /// Defaults tuned to the iPad or iPhone crate runs on. M1-class iPads (8 cores,
-/// 8 GiB or more: iPad Pro M1 11/12.9, iPad Air M1) get more vCPUs and a
-/// larger default memory limit than the 4-core defaults crate shipped.
+/// 8 GB-or-more RAM class: iPad Pro M1/M2, iPad Air M1) get 6 vCPUs and a
+/// larger memory limit than the 4-core defaults crate shipped.
 enum DeviceProfile {
     static let cores = ProcessInfo.processInfo.activeProcessorCount
-    static let physicalRAMGB = Int(ProcessInfo.processInfo.physicalMemory >> 30)
+    private static let physicalBytes = ProcessInfo.processInfo.physicalMemory
+    static let physicalRAMGB = Int(physicalBytes >> 30)
 
-    /// Eight or more cores and at least 8 GiB of RAM: Apple silicon iPads Pro
-    /// and Air. Older 4-6 GiB iPads and iPhones keep the conservative defaults.
-    static let isHighPerformance = cores >= 8 && ProcessInfo.processInfo.physicalMemory >= 8 << 30
+    /// Nominal RAM class from the physical bytes iOS reports: devices sold as
+    /// 8 GB report about 7.3 GiB, 16 GB about 15 GiB, and so on.
+    static func memoryClassGB(forPhysicalBytes bytes: UInt64) -> Int {
+        if bytes >= 15 << 30 { return 16 }
+        if bytes >= 7 << 30 { return 8 }
+        if bytes >= 5 << 30 { return 6 }
+        return 4
+    }
+
+    static let memoryClassGB = memoryClassGB(forPhysicalBytes: physicalBytes)
+
+    /// Eight or more cores and an 8 GB-or-larger RAM class.
+    static let isHighPerformance = cores >= 8 && memoryClassGB >= 8
 
     /// vCPUs for a VM installed from now on. Two cores stay with iOS, the app
     /// and the GPU/audio workers on an 8-core iPad; smaller devices keep 4.
@@ -24,9 +35,16 @@ enum DeviceProfile {
     /// The most vCPUs a VM may be given: one host core stays for iOS and the app.
     static var maxCPUCount: Int { max(1, cores - 1) }
 
-    /// Memory limit for a new VM: larger on 16 GiB iPads, otherwise 6 GB.
+    /// The most guest RAM a VM may have, in GB: half the device's RAM class.
+    /// On an 8 GB iPad that is 4 GB, leaving the other half to iOS, the app
+    /// and the guest GPU's Metal heaps. A 6 GB guest on an 8 GB iPad makes
+    /// iOS warn of low memory and compress pages, which stutters the VM.
+    static var maxGuestMemoryGB: Int { max(2, memoryClassGB / 2) }
+    static var maxGuestMemoryMiB: Int { maxGuestMemoryGB * 1024 }
+
+    /// Memory limit for a new VM: larger on 16 GB iPads, 4 GB on 8 GB ones.
     static var defaultInstallMemoryGB: Int {
-        isHighPerformance && physicalRAMGB >= 16 ? 8 : 6
+        memoryClassGB >= 16 ? 8 : memoryClassGB >= 8 ? 4 : 2
     }
 
     /// What fits of the memory iOS lets crate have right now, in MiB:

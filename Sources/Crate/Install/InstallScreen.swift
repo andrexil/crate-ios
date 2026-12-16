@@ -22,8 +22,11 @@ struct InstallScreen: View {
     @State private var askingForAccount = false
     @State private var confirmingCancel = false
 
-    /// The memory limits a VM can have, here and in its settings.
-    static let memoryChoices = [2, 4, 6, 8, 10, 12]
+    /// The memory limits a VM can have, here and in its settings, up to half
+    /// this device's RAM.
+    static var memoryChoices: [Int] {
+        [2, 4, 6, 8, 10, 12].filter { $0 <= DeviceProfile.maxGuestMemoryGB }
+    }
 
     /// The disk sizes the slider stops at, for the selected image.
     private var diskStops: [Int] {
@@ -116,6 +119,9 @@ struct InstallScreen: View {
                 }
             }
             .task { await loadCatalog() }
+            .onAppear {
+                if memoryGB > DeviceProfile.maxGuestMemoryGB { memoryGB = DeviceProfile.maxGuestMemoryGB }
+            }
             .refreshable { await loadCatalog() }
             .onChange(of: selectedID) {
                 // A finished install belongs to the image it was for.
