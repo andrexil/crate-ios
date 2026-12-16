@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: xcode-27-xlarge
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
