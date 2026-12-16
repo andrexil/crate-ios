@@ -35,7 +35,7 @@ final class AudioCaptureRing: @unchecked Sendable {
             let count = min(samples.count, wanted)
             if count > 0 {
                 samples.withUnsafeBufferPointer { buffer in
-                    memcpy(output, buffer.baseAddress!, count * MemoryLayout<Int16>.stride)
+                    _ = memcpy(output, buffer.baseAddress!, count * MemoryLayout<Int16>.stride)
                 }
                 samples.removeFirst(count)
             }

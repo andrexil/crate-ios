@@ -10,7 +10,7 @@ import Foundation
 /// State shared between crate's capture worker and AudioBridge's serial queue.
 private final class CaptureGate: @unchecked Sendable {
     struct State {
-        var lastPull = DispatchTime.distantPast
+        var lastPull = DispatchTime(uptimeNanoseconds: 0)
         var wakeAfter = DispatchTime.now()
         var wakePending = false
         var running = false
