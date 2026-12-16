@@ -36,6 +36,10 @@ struct Machine: Identifiable, Codable, Hashable {
     /// Finger touches go to the guest as a direct multi-touch touchscreen.
     /// Nil, from before there was the choice, is on.
     var touchscreen: Bool?
+    /// Runs the guest desktop at a lower resolution (at most 1368 pixels on
+    /// the long side) for smoother graphics. Nil, from before there was the
+    /// choice, is on for 8 GB iPads.
+    var performanceDisplay: Bool?
     /// When its card's preview (GuestFiles.preview) was last saved; nil
     /// before it has been stopped from its screen.
     var previewDate: Date?
@@ -43,6 +47,10 @@ struct Machine: Identifiable, Codable, Hashable {
     var isFullWidthInLandscape: Bool { fullWidthInLandscape ?? true }
 
     var usesTouchscreen: Bool { touchscreen ?? true }
+
+    var usesPerformanceDisplay: Bool {
+        performanceDisplay ?? (DeviceProfile.memoryClassGB <= 8)
+    }
 
     var usesVenus: Bool { venus ?? Self.venusByDefault(imageID: imageID) }
 

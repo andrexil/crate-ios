@@ -36,6 +36,16 @@ final class MachineStore {
                 machines[index].memoryGB = limit
                 changed = true
             }
+            let cpuKey = "store.cpuDefaultMigrated.\(DeviceProfile.defaultCPUCount)"
+            if !UserDefaults.standard.bool(forKey: cpuKey) {
+                let cpuLimit = DeviceProfile.defaultCPUCount
+                for index in machines.indices where machines[index].cpuCount > cpuLimit {
+                    AppLog.write("store: setting \(machines[index].name) to \(cpuLimit) vCPUs for this device")
+                    machines[index].cpuCount = cpuLimit
+                    changed = true
+                }
+                UserDefaults.standard.set(true, forKey: cpuKey)
+            }
             if changed { save() }
         } else {
             machines = []

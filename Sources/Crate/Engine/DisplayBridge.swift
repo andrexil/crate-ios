@@ -25,6 +25,9 @@ final class DisplayBridge: @unchecked Sendable {
     }
 
     private let lock = NSLock()
+    /// Main-thread only: cap the guest desktop at 1368 px on the long side,
+    /// so fewer pixels are drawn, read back and copied every frame.
+    var performanceDisplay = false
     private var machine: OpaquePointer?
     /// The machine's one display.
     private let index: UInt32 = 0
@@ -99,20 +102,21 @@ final class DisplayBridge: @unchecked Sendable {
     @MainActor
     func fit(_ points: CGSize, window: CGSize?) {
         let mode: crate_display_mode
+        let performance = performanceDisplay
         if let window {
-            let key = "display.landscape.\(Int(max(window.width, window.height)))x\(Int(min(window.width, window.height)))"
+            let key = "display.landscape.\(performance ? "fast." : "")\(Int(max(window.width, window.height)))x\(Int(min(window.width, window.height)))"
             if points.width >= points.height {
-                guard let fitted = Self.mode(fitting: points) else { return }
+                guard let fitted = Self.mode(fitting: points, performance: performance) else { return }
                 UserDefaults.standard.set([Int(fitted.width), Int(fitted.height)], forKey: key)
                 mode = fitted
             } else if let saved = UserDefaults.standard.array(forKey: key) as? [Int], saved.count == 2 {
                 mode = crate_display_mode(width: UInt32(saved[0]), height: UInt32(saved[1]))
             } else {
-                guard let swapped = Self.mode(fitting: points) else { return }
+                guard let swapped = Self.mode(fitting: points, performance: performance) else { return }
                 mode = swapped
             }
         } else {
-            guard let fitted = Self.mode(fitting: points) else { return }
+            guard let fitted = Self.mode(fitting: points, performance: performance) else { return }
             mode = fitted
         }
         // Rotating or folding lays the view out more than once on the way:
@@ -170,10 +174,12 @@ final class DisplayBridge: @unchecked Sendable {
     /// windows start to fit, and at most 2560 on the long one. Multiples of 8.
     /// Always landscape: a desktop is laid out for it, and in a portrait view
     /// it sits letterboxed, the same desktop as with the iPhone on its side.
-    nonisolated static func mode(fitting points: CGSize) -> crate_display_mode? {
+    nonisolated static func mode(fitting points: CGSize, performance: Bool = false) -> crate_display_mode? {
         let short = min(points.width, points.height), long = max(points.width, points.height)
         guard short >= 100 else { return nil }
-        return landscape(long: long, short: short, scale: min(max(1, 600 / short), 2560 / long))
+        let natural = min(max(1, 600 / short), 2560 / long)
+        let scale = performance ? min(natural, 1368 / long) : natural
+        return landscape(long: long, short: short, scale: scale)
     }
 
     /// An external display's own pixels, a guest pixel each, but at most 2560

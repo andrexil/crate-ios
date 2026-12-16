@@ -32,8 +32,11 @@ struct DisplayView: UIViewRepresentable {
     var keysTop: CGFloat?
     /// Finger touches go to the VM as a direct multi-touch touchscreen.
     var touchscreenEnabled: Bool = true
+    /// Cap the guest desktop at 1368 px on the long side for smoother frames.
+    var performanceDisplay: Bool = false
 
     func makeUIView(context: Context) -> ScreenView {
+        bridge.performanceDisplay = performanceDisplay
         let view = ScreenView(bridge: bridge)
         view.touchscreenEnabled = touchscreenEnabled
         view.onKeyboardHidden = { showsKeyboard = false }
@@ -58,6 +61,10 @@ struct DisplayView: UIViewRepresentable {
         view.openRegion = openRegion
         view.keysTop = keysTop
         view.touchscreenEnabled = touchscreenEnabled
+        if bridge.performanceDisplay != performanceDisplay {
+            bridge.performanceDisplay = performanceDisplay
+            view.setNeedsLayout()
+        }
         if showsKeyboard, !view.isFirstResponder {
             view.becomeFirstResponder()
         } else if !showsKeyboard {

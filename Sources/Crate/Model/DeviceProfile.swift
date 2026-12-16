@@ -26,10 +26,12 @@ enum DeviceProfile {
     /// Eight or more cores and an 8 GB-or-larger RAM class.
     static let isHighPerformance = cores >= 8 && memoryClassGB >= 8
 
-    /// vCPUs for a VM installed from now on. Two cores stay with iOS, the app
-    /// and the GPU/audio workers on an 8-core iPad; smaller devices keep 4.
+    /// vCPUs for a VM installed from now on. On an 8 GB M1-class iPad four
+    /// keeps the automatic JIT code region at 512 MB instead of 768 MB, leaving
+    /// that host RAM for iOS and the GPU; 16 GB models default to six.
     static var defaultCPUCount: Int {
-        isHighPerformance ? 6 : min(4, max(1, cores - 1))
+        guard isHighPerformance else { return min(4, max(1, cores - 1)) }
+        return memoryClassGB >= 16 ? 6 : 4
     }
 
     /// The most vCPUs a VM may be given: one host core stays for iOS and the app.

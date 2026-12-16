@@ -344,7 +344,8 @@ struct MachineScreen: View {
             DisplayView(bridge: runner.display, showsKeyboard: $showsKeyboard,
                         hasPicture: $hasPicture, openRegion: open,
                         keysTop: Self.laptopFold(in: proxy, after: folds)?.maxY,
-                        touchscreenEnabled: machine.usesTouchscreen)
+                        touchscreenEnabled: machine.usesTouchscreen,
+                        performanceDisplay: machine.usesPerformanceDisplay)
                 .onChange(of: open) { _, open in
                     foldedLikeLaptop = open != nil
                     Self.log(open, in: proxy.size)

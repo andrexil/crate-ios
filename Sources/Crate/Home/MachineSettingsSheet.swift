@@ -47,6 +47,14 @@ struct MachineSettingsSheet: View {
                 }
 
                 Section {
+                    Toggle("Performance Display", isOn: performanceDisplay)
+                } header: {
+                    Text("Display")
+                } footer: {
+                    Text(performanceFooter)
+                }
+
+                Section {
                     Toggle("Native Touchscreen", isOn: touchscreen)
                 } header: {
                     Text("Input")
@@ -137,6 +145,22 @@ struct MachineSettingsSheet: View {
             })
     }
 
+    // MARK: - Display performance
+
+    private var performanceFooter: String {
+        "Runs the VM desktop at a lower resolution (up to 1368 pixels on the long side, about 1368×1024 here), so each frame has about a quarter fewer pixels to draw and copy. Turn off for the sharpest text in iPadOS More Space zoom."
+    }
+
+    private var performanceDisplay: Binding<Bool> {
+        Binding(
+            get: { current.usesPerformanceDisplay },
+            set: { on in
+                var changed = current
+                changed.performanceDisplay = on
+                store.update(changed)
+            })
+    }
+
     // MARK: - Input
 
     private var touchscreenFooter: String {
@@ -159,6 +183,9 @@ struct MachineSettingsSheet: View {
         var text = "Vulkan apps in the VM, such as games and Blender, draw on the GPU. Off, they draw on the CPU, much more slowly. The desktop uses the GPU either way. A change applies the next time the VM starts."
         if !Machine.venusByDefault(imageID: current.imageID) {
             text += " It starts off for Debian 13, whose Vulkan can't show a window this way."
+        }
+        if DeviceProfile.memoryClassGB <= 8 {
+            text += " On this 8 GB iPad it also uses host memory for GPU heaps; off leaves more room for iOS and the VM."
         }
         return text
     }
