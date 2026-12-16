@@ -47,6 +47,14 @@ struct MachineSettingsSheet: View {
                 }
 
                 Section {
+                    Toggle("Native Touchscreen", isOn: touchscreen)
+                } header: {
+                    Text("Input")
+                } footer: {
+                    Text(touchscreenFooter)
+                }
+
+                Section {
                     Toggle("Vulkan on the GPU", isOn: venus)
                 } header: {
                     Text("Graphics")
@@ -125,6 +133,22 @@ struct MachineSettingsSheet: View {
             set: { cores in
                 var changed = current
                 changed.cpuCount = cores
+                store.update(changed)
+            })
+    }
+
+    // MARK: - Input
+
+    private var touchscreenFooter: String {
+        "Fingers touch the VM's screen directly as a multi-touch touchscreen. Off, a tap clicks, a drag holds the pointer, and two fingers scroll, as before."
+    }
+
+    private var touchscreen: Binding<Bool> {
+        Binding(
+            get: { current.usesTouchscreen },
+            set: { on in
+                var changed = current
+                changed.touchscreen = on
                 store.update(changed)
             })
     }

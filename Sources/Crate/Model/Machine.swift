@@ -33,11 +33,16 @@ struct Machine: Identifiable, Codable, Hashable {
     /// On iPhone Duo in landscape, the desktop runs on under the side bar to
     /// the screen's edge. Nil, from before there was the choice, is on.
     var fullWidthInLandscape: Bool?
+    /// Finger touches go to the guest as a direct multi-touch touchscreen.
+    /// Nil, from before there was the choice, is on.
+    var touchscreen: Bool?
     /// When its card's preview (GuestFiles.preview) was last saved; nil
     /// before it has been stopped from its screen.
     var previewDate: Date?
 
     var isFullWidthInLandscape: Bool { fullWidthInLandscape ?? true }
+
+    var usesTouchscreen: Bool { touchscreen ?? true }
 
     var usesVenus: Bool { venus ?? Self.venusByDefault(imageID: imageID) }
 

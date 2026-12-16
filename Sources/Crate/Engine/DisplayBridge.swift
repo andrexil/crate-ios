@@ -308,6 +308,25 @@ final class DisplayBridge: @unchecked Sendable {
         lock.withLock { lastPointer }
     }
 
+    /// The fingers down on the direct touchscreen now: stable ids 0 to 9,
+    /// positions 0 to 1 across the screen; an empty list lifts every finger.
+    func touch(_ contacts: [(id: Int, x: Double, y: Double)]) {
+        let points = contacts.map { contact -> crate_touch_point in
+            let x = max(0, min(1, contact.x)), y = max(0, min(1, contact.y))
+            return crate_touch_point(id: UInt32(contact.id), x: UInt32(x * 32767), y: UInt32(y * 32767))
+        }
+        lock.withLock {
+            guard let machine else { return }
+            if points.isEmpty {
+                crate_input_touch(machine, nil, 0)
+            } else {
+                points.withUnsafeBufferPointer { buffer in
+                    crate_input_touch(machine, buffer.baseAddress, buffer.count)
+                }
+            }
+        }
+    }
+
     func scroll(dx: Int32, dy: Int32) {
         lock.withLock {
             guard let machine else { return }

@@ -30,9 +30,12 @@ struct DisplayView: UIViewRepresentable {
     /// Where the half below the fold starts, folded like that: the key bar
     /// goes there (ScreenView.keysTop).
     var keysTop: CGFloat?
+    /// Finger touches go to the VM as a direct multi-touch touchscreen.
+    var touchscreenEnabled: Bool = true
 
     func makeUIView(context: Context) -> ScreenView {
         let view = ScreenView(bridge: bridge)
+        view.touchscreenEnabled = touchscreenEnabled
         view.onKeyboardHidden = { showsKeyboard = false }
         let hasPicture = $hasPicture
         // No screen is the VM stopping, which MachineScreen shows in place
@@ -54,6 +57,7 @@ struct DisplayView: UIViewRepresentable {
     func updateUIView(_ view: ScreenView, context: Context) {
         view.openRegion = openRegion
         view.keysTop = keysTop
+        view.touchscreenEnabled = touchscreenEnabled
         if showsKeyboard, !view.isFirstResponder {
             view.becomeFirstResponder()
         } else if !showsKeyboard {
@@ -113,8 +117,23 @@ struct DisplayView: UIViewRepresentable {
                 CATransaction.setDisableActions(true)
                 placePicture()
                 CATransaction.commit()
+                updateInputMode()
             }
         }
+        /// Native touchscreen: direct touches go to the guest as multi-touch,
+        /// and gesture recognizers only take mouse/trackpad touches.
+        var touchscreenEnabled = true {
+            didSet {
+                guard touchscreenEnabled != oldValue else { return }
+                updateInputMode()
+            }
+        }
+        /// What fingers drive as a pointer when not on the touchscreen.
+        private var touchGestures: [UIGestureRecognizer] = []
+        /// Fingers down on the touchscreen, by the slot they were given.
+        private var touchSlots: [UITouch: Int] = [:]
+        /// On when the touchscreen setting is on and this isn't a trackpad.
+        private var touchscreenOn: Bool { touchscreenEnabled && !isTrackpad }
         /// What a finger drives, so a change of mode can stop what's going on.
         private var fingerGestures: [UIGestureRecognizer] = []
         /// Where a finger held for a drag last was, on the trackpad.
@@ -182,6 +201,7 @@ struct DisplayView: UIViewRepresentable {
             pointerOnly = [wheel, glide, hover]
             primaryOnly = [drag, hold]
             fingerGestures = [tap, drag, hold, scroll]
+            touchGestures = [tap, drag, hold, scroll, rightClick, middleClick, twoFingerTap]
             twoFingerTap.addTarget(self, action: #selector(twoFingerTapped))
             twoFingerTap.numberOfTouchesRequired = 2
             twoFingerTap.isEnabled = false
@@ -190,6 +210,7 @@ struct DisplayView: UIViewRepresentable {
                 recognizer.delegate = self
                 addGestureRecognizer(recognizer)
             }
+            updateInputMode()
             addInteraction(pointerInteraction)
 
             let center = NotificationCenter.default
@@ -293,6 +314,80 @@ struct DisplayView: UIViewRepresentable {
             CATransaction.setAnimationDuration(duration)
             placePicture()
             CATransaction.commit()
+        }
+
+        /// In touchscreen mode gestures only take indirect-pointer touches;
+        /// otherwise fingers drive them too. Changing lifts any fingers down.
+        private func updateInputMode() {
+            let types: [NSNumber] = touchscreenOn
+                ? [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+                : [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
+                    .map { NSNumber(value: $0.rawValue) }
+            for gesture in touchGestures { gesture.allowedTouchTypes = types }
+            if !touchSlots.isEmpty {
+                touchSlots.removeAll()
+                bridge.touch([])
+            }
+        }
+
+        // MARK: Touchscreen
+
+        private func isTouchscreenTouch(_ touch: UITouch) -> Bool {
+            touch.type == .direct || touch.type == .pencil
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard touchscreenOn else {
+                super.touchesBegan(touches, with: event)
+                return
+            }
+            takeHardwareKeys()
+            for touch in touches where isTouchscreenTouch(touch) {
+                guard touchSlots[touch] == nil else { continue }
+                let used = Set(touchSlots.values)
+                guard let slot = (0..<10).first(where: { !used.contains($0) }) else { break }
+                touchSlots[touch] = slot
+            }
+            sendTouchscreenTouches()
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard touchscreenOn else {
+                super.touchesMoved(touches, with: event)
+                return
+            }
+            sendTouchscreenTouches()
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard touchscreenOn else {
+                super.touchesEnded(touches, with: event)
+                return
+            }
+            for touch in touches { touchSlots.removeValue(forKey: touch) }
+            sendTouchscreenTouches()
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard touchscreenOn else {
+                super.touchesCancelled(touches, with: event)
+                return
+            }
+            for touch in touches { touchSlots.removeValue(forKey: touch) }
+            sendTouchscreenTouches()
+        }
+
+        private func sendTouchscreenTouches() {
+            guard touchscreenOn else { return }
+            let area = screenRect
+            guard area.width > 0, area.height > 0 else { return }
+            let contacts: [(id: Int, x: Double, y: Double)] = touchSlots.map { entry in
+                let location = entry.key.location(in: self)
+                return (id: entry.value,
+                        x: Double((location.x - area.minX) / area.width),
+                        y: Double((location.y - area.minY) / area.height))
+            }
+            bridge.touch(contacts)
         }
 
         // MARK: Touch as the tablet
