@@ -15,7 +15,7 @@ struct InstallScreen: View {
 
     @State private var catalog = CatalogState.loading
     @State private var selectedID: String?
-    @AppStorage(SettingsKey.installMemoryGB) private var memoryGB = 6
+    @AppStorage(SettingsKey.installMemoryGB) private var memoryGB = DeviceProfile.defaultInstallMemoryGB
     /// The size last picked, which may not be one this image or device offers:
     /// `diskGB` is the one that's used.
     @AppStorage(SettingsKey.installDiskGB) private var pickedDiskGB = DiskSize.standard

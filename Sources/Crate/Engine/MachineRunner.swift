@@ -234,12 +234,8 @@ final class MachineRunner {
         /// what iOS lets crate have: the code region is already in the app's
         /// footprint, and the guest's memory counts as it touches it.
         static func memory(askedGB: Int) -> Int {
-            let asked = askedGB * 1024
-            let available = Int(os_proc_available_memory() >> 20)
-            guard available > 0 else { return asked }
-            let headroom = 768
-            let fits = max(1024, (available - headroom) / 2 * 2)
-            return min(asked, fits)
+            DeviceProfile.memoryLimitMiB(available: Int(os_proc_available_memory() >> 20),
+                                         askedGB: askedGB)
         }
 
         /// For a VM put on the iPhone by hand from aTerm's image, which has no
@@ -323,7 +319,7 @@ final class MachineRunner {
             { check(crate_config_add_input(config, CRATE_INPUT_KEYBOARD | CRATE_INPUT_TABLET), "the keyboard and tablet") },
             {
                 var callbacks = audio.callbacks
-                if let failure = check(crate_config_add_audio_output(config, &callbacks), "the sound card") {
+                if let failure = check(crate_config_add_audio(config, &callbacks), "the sound card") {
                     AppLog.write("audio: \(failure)")
                 }
                 return nil

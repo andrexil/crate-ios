@@ -68,7 +68,7 @@ struct CatalogImage: Identifiable, Hashable, Decodable {
     /// The VM this image becomes once installed.
     func machine(memoryGB: Int, diskGB: Int) -> Machine {
         Machine(distributionID: distributionID, version: version, codename: nil,
-                cpuCount: 4, memoryGB: memoryGB, diskGB: diskGB,
+                cpuCount: DeviceProfile.defaultCPUCount, memoryGB: memoryGB, diskGB: diskGB,
                 diskUsedGB: Double(disk.size) / 1e9,
                 desktop: desktop, display: "1280 × 800",
                 imageID: id, cmdline: cmdline,

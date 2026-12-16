@@ -4,8 +4,8 @@
 
 import SwiftUI
 
-/// One VM's settings, from its card's menu: its memory, whether its Vulkan
-/// uses the GPU, and on iPhone Duo how its screen sits.
+/// One VM's settings, from its card's menu: its vCPUs, memory, whether its
+/// Vulkan uses the GPU, and on iPhone Duo how its screen sits.
 struct MachineSettingsSheet: View {
     let machine: Machine
 
@@ -29,6 +29,21 @@ struct MachineSettingsSheet: View {
                     Text("Memory Limit")
                 } footer: {
                     Text(memoryFooter)
+                }
+
+                Section {
+                    Picker("CPU cores", selection: cpuCount) {
+                        ForEach(cpuChoices, id: \.self) { cores in
+                            Text("\(cores)").tag(cores)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("CPU Cores")
+                } footer: {
+                    Text(cpuFooter)
                 }
 
                 Section {
@@ -82,6 +97,34 @@ struct MachineSettingsSheet: View {
             set: { gb in
                 var changed = current
                 changed.memoryGB = gb
+                store.update(changed)
+            })
+    }
+
+    // MARK: - CPU
+
+    /// What Install offers for the device, and the VM's own if it is different.
+    private var cpuChoices: [Int] {
+        let cap = DeviceProfile.maxCPUCount
+        let offered = [2, 4, 6].filter { $0 <= cap }
+        return Array(Set(offered + [current.cpuCount])).sorted()
+    }
+
+    private var cpuFooter: String {
+        var text = "Virtual CPU cores for the VM. A change applies the next time the VM starts."
+        text += " This \(UIDevice.current.localizedModel) has \(DeviceProfile.cores) cores; crate keeps at least one for iOS and the app."
+        if current.cpuCount > DeviceProfile.maxCPUCount {
+            text += " The VM gets \(DeviceProfile.maxCPUCount) cores."
+        }
+        return text
+    }
+
+    private var cpuCount: Binding<Int> {
+        Binding(
+            get: { current.cpuCount },
+            set: { cores in
+                var changed = current
+                changed.cpuCount = cores
                 store.update(changed)
             })
     }

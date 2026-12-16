@@ -1,0 +1,45 @@
+# Builds an unsigned IPA of this fork from the audio-capture engine and app
+# branches on a GitHub-hosted Xcode 27 runner. Sign it with your own account
+# and Scripts/sign-ipa.sh (see INSTALL.md).
+name: fork-ipa
+on:
+  workflow_dispatch:
+  push:
+    branches: [audio-capture]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - run: ls /Applications | grep -i '^Xcode' || true
+      - run: brew install xcodegen
+      - name: Frameworks and StikJIT from upstream releases
+        run: |
+          Scripts/fetch-frameworks.sh
+          Scripts/fetch-stikjit.sh
+      - name: Engine with playback and capture from andrexil/crate
+        run: |
+          git clone --depth 1 --branch audio-capture https://github.com/andrexil/crate.git "$RUNNER_TEMP/crate"
+          CRATE_DIR="$RUNNER_TEMP/crate" ./Scripts/build-crate.sh
+      - name: Unit tests for the playback inbox
+        run: |
+          swiftc Sources/Crate/Engine/AudioInbox.swift Tests/AudioInboxTests.swift -o "$RUNNER_TEMP/inbox-tests"
+          "$RUNNER_TEMP/inbox-tests"
+      - name: Build unsigned IPA
+        run: |
+          Scripts/build-ipa.sh "$RUNNER_TEMP/out/crate-unsigned.ipa"
+          cd "$RUNNER_TEMP/out"
+          shasum -a 256 crate-unsigned.ipa | tee crate-unsigned.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crate-unsigned-audio-capture
+          path: |
+            ${{ runner.temp }}/out/crate-unsigned.ipa
+            ${{ runner.temp }}/out/crate-unsigned.ipa.sha256

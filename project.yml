@@ -63,6 +63,8 @@ targets:
         NSLocalNetworkUsageDescription: crate looks for this iPhone's Remote Pairing service to turn on JIT.
         # Screenshots of a VM's screen go into Photos; crate adds, never reads.
         NSPhotoLibraryAddUsageDescription: crate saves screenshots of your VMs to Photos.
+        # A guest's capture stream uses this iPad's microphone while it records.
+        NSMicrophoneUsageDescription: crate shares this iPad's microphone with a VM while an app in it records.
         # ...and pairs this iPhone with crate by advertising as a computer.
         NSBonjourServices:
           - _remotepairing._tcp

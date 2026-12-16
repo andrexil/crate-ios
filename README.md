@@ -182,12 +182,15 @@ user-mode, through [libslirp](https://gitlab.freedesktop.org/slirp/libslirp)
 (BSD-3-Clause) and [GLib](https://gitlab.gnome.org/GNOME/glib) (LGPL-2.1-or-later),
 built from source as dynamic frameworks the app embeds.
 
-The VM has one playback-only virtio sound card. On Linux, the `virtio_snd`
-driver exposes it to ALSA. The app plays 48 kHz stereo PCM through the current
-iOS output, including a display when iOS selects it for audio. The app does
-not use the microphone. To check the guest, run `aplay -l`, then play a
-short local audio file. Check the iOS route separately before testing with
-an external monitor.
+The VM has one virtio sound card with stereo 48 kHz playback and capture. On
+Linux, the `virtio_snd` driver exposes it to ALSA as a playback and a capture
+device. The app plays PCM through the current iOS output, including a display
+when iOS selects it for audio. When an app in the guest records, the app asks
+for microphone access (if it hasn't yet) and converts the iPad's microphone to
+the card's 48 kHz stereo capture stream; the microphone is closed again a
+second after the guest stops capturing. To check the guest, run `aplay -l`
+and `arecord -l`, play and record short local files, and pick the virtio input
+in the guest's sound settings if it is not the default.
 
 ## VM images
 
@@ -224,9 +227,13 @@ own GL messages; with `CRATE_LOG=debug`, its debug lines.
 ## Build
 
 The libraries go into `Frameworks/`, which isn't committed. This branch
-requires a checkout of the engine with `crate_config_add_audio_output`.
-The v0.2.0 binary lacks that API. Set `CRATE_DIR` to the engine checkout
-and install Rust with rustup before building.
+requires a checkout of the engine with `crate_config_add_audio` (the
+`audio-capture` branch of andrexil/crate, built on the virtio-snd work from
+oneamendez/crate#9). The v0.2.0 binary lacks that API. Set `CRATE_DIR` to the
+engine checkout and install Rust with rustup before building:
+
+    git clone -b audio-capture https://github.com/andrexil/crate.git
+    CRATE_DIR="$PWD/crate" ./Scripts/build-crate.sh
 
     ./Scripts/fetch-frameworks.sh  # idevice, libslirp and GLib, the GPU stack
     ./Scripts/fetch-stikjit.sh     # StikJIT 2.0.1

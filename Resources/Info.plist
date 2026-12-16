@@ -47,6 +47,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>crate looks for this iPhone's Remote Pairing service to turn on JIT.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>crate shares this iPad's microphone with a VM while an app in it records.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>crate saves screenshots of your VMs to Photos.</string>
 	<key>UIApplicationSceneManifest</key>
