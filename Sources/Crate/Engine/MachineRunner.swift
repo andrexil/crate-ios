@@ -311,7 +311,7 @@ final class MachineRunner {
                 let modes = settings.displayModes
                 return check(crate_config_set_display_modes(config, index, modes, modes.count), "the display's sizes")
             },
-            { check(crate_config_add_input(config, CRATE_INPUT_KEYBOARD | CRATE_INPUT_TABLET | CRATE_INPUT_TOUCHSCREEN), "the keyboard, tablet and touchscreen") },
+            { check(crate_config_add_input(config, CRATE_INPUT_KEYBOARD | CRATE_INPUT_TABLET | CRATE_INPUT_TOUCHSCREEN | CRATE_INPUT_STYLUS), "the keyboard, tablet, touchscreen and stylus") },
             {
                 var callbacks = audio.callbacks
                 if let failure = check(crate_config_add_audio(config, &callbacks), "the sound card") {

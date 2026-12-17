@@ -139,6 +139,8 @@ struct DisplayView: UIViewRepresentable {
         private var touchGestures: [UIGestureRecognizer] = []
         /// Fingers down on the touchscreen, by the slot they were given.
         private var touchSlots: [UITouch: Int] = [:]
+        /// The Apple Pencil touching the screen, sent to the stylus tablet.
+        private var activePencil: UITouch?
         /// On when the touchscreen setting is on and this isn't a trackpad.
         private var touchscreenOn: Bool { touchscreenEnabled && !isTrackpad }
         /// What a finger drives, so a change of mode can stop what's going on.
@@ -328,7 +330,7 @@ struct DisplayView: UIViewRepresentable {
         private func updateInputMode() {
             let types: [NSNumber] = touchscreenOn
                 ? [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
-                : [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
+                : [UITouch.TouchType.direct, .indirect, .indirectPointer]
                     .map { NSNumber(value: $0.rawValue) }
             for gesture in touchGestures { gesture.allowedTouchTypes = types }
             if !touchSlots.isEmpty {
@@ -339,49 +341,88 @@ struct DisplayView: UIViewRepresentable {
 
         // MARK: Touchscreen
 
-        private func isTouchscreenTouch(_ touch: UITouch) -> Bool {
-            touch.type == .direct || touch.type == .pencil
+        private func isFingerTouch(_ touch: UITouch) -> Bool {
+            touch.type == .direct
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard touchscreenOn else {
-                super.touchesBegan(touches, with: event)
-                return
+            if let pencil = touches.first(where: { $0.type == .pencil }) {
+                takeHardwareKeys()
+                activePencil = pencil
+                sendPencil(pencil, touching: true)
             }
-            takeHardwareKeys()
-            for touch in touches where isTouchscreenTouch(touch) {
-                guard touchSlots[touch] == nil else { continue }
-                let used = Set(touchSlots.values)
-                guard let slot = (0..<10).first(where: { !used.contains($0) }) else { break }
-                touchSlots[touch] = slot
+            let fingers = touches.filter { isFingerTouch($0) }
+            if touchscreenOn {
+                if !fingers.isEmpty { takeHardwareKeys() }
+                for touch in fingers {
+                    guard touchSlots[touch] == nil else { continue }
+                    let used = Set(touchSlots.values)
+                    guard let slot = (0..<10).first(where: { !used.contains($0) }) else { break }
+                    touchSlots[touch] = slot
+                }
+                sendTouchscreenTouches()
+            } else {
+                let others = touches.filter { $0.type != .pencil }
+                if !others.isEmpty { super.touchesBegan(Set(others), with: event) }
             }
-            sendTouchscreenTouches()
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard touchscreenOn else {
-                super.touchesMoved(touches, with: event)
-                return
+            if let pencil = activePencil, touches.contains(pencil) {
+                sendPencil(pencil, touching: true)
             }
-            sendTouchscreenTouches()
+            if touchscreenOn {
+                sendTouchscreenTouches()
+            } else {
+                let others = touches.filter { $0.type != .pencil }
+                if !others.isEmpty { super.touchesMoved(Set(others), with: event) }
+            }
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard touchscreenOn else {
-                super.touchesEnded(touches, with: event)
-                return
+            if let pencil = activePencil, touches.contains(pencil) {
+                sendPencil(pencil, touching: false)
+                activePencil = nil
             }
-            for touch in touches { touchSlots.removeValue(forKey: touch) }
-            sendTouchscreenTouches()
+            if touchscreenOn {
+                for touch in touches where isFingerTouch(touch) { touchSlots.removeValue(forKey: touch) }
+                sendTouchscreenTouches()
+            } else {
+                let others = touches.filter { $0.type != .pencil }
+                if !others.isEmpty { super.touchesEnded(Set(others), with: event) }
+            }
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard touchscreenOn else {
-                super.touchesCancelled(touches, with: event)
-                return
+            if let pencil = activePencil, touches.contains(pencil) {
+                sendPencil(pencil, touching: false)
+                activePencil = nil
             }
-            for touch in touches { touchSlots.removeValue(forKey: touch) }
-            sendTouchscreenTouches()
+            if touchscreenOn {
+                for touch in touches where isFingerTouch(touch) { touchSlots.removeValue(forKey: touch) }
+                sendTouchscreenTouches()
+            } else {
+                let others = touches.filter { $0.type != .pencil }
+                if !others.isEmpty { super.touchesCancelled(Set(others), with: event) }
+            }
+        }
+
+        /// Apple Pencil: position, pressure normalized to 0..1 and the tilt
+        /// vector from altitude and azimuth, as -9000..9000 on each axis.
+        private func sendPencil(_ touch: UITouch, touching: Bool) {
+            let area = screenRect
+            guard area.width > 0, area.height > 0 else { return }
+            let location = touch.preciseLocation(in: self)
+            let x = Double((location.x - area.minX) / area.width)
+            let y = Double((location.y - area.minY) / area.height)
+            let maximum = max(touch.maximumPossibleForce, 0.001)
+            let pressure = touching ? Double(touch.force / maximum) : 0
+            let tilt = max(0, min(1, cos(Double(touch.altitudeAngle))))
+            let azimuth = Double(touch.azimuthAngle(in: self))
+            let tiltX = Int((tilt * cos(azimuth) * 9000).rounded())
+            let tiltY = Int((tilt * sin(azimuth) * 9000).rounded())
+            bridge.pen(x: x, y: y, pressure: pressure,
+                       tiltX: tiltX, tiltY: tiltY, touching: touching)
         }
 
         private func sendTouchscreenTouches() {

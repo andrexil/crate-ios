@@ -164,7 +164,7 @@ struct MachineSettingsSheet: View {
     // MARK: - Input
 
     private var touchscreenFooter: String {
-        "Fingers touch the VM's screen directly as a multi-touch touchscreen. Off, a tap clicks, a drag holds the pointer, and two fingers scroll, as before."
+        "Fingers touch the VM's screen directly as a multi-touch touchscreen. Off, a tap clicks, a drag holds the pointer, and two fingers scroll, as before. Apple Pencil always uses the stylus tablet with pressure and tilt."
     }
 
     private var touchscreen: Binding<Bool> {

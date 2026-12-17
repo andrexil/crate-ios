@@ -60,8 +60,9 @@ Linux images of your own, and other operating systems.
   games and Blender run on it, and their frames go straight to the desktop
   ([installing Blender](https://oneamendez.github.io/crate/guides/blender/))
 - Native multi-touch touchscreen for the guest (toggle in VM Settings > Input),
-  or touch as a tablet pointer, plus a hardware keyboard or the on-screen one
-  with a key row for Esc, Ctrl, Super, Tab, function keys and arrows
+  or touch as a tablet pointer, Apple Pencil as a stylus tablet with pressure
+  and tilt, plus a hardware keyboard or the on-screen one with a key row for
+  Esc, Ctrl, Super, Tab, function keys and arrows
 - Supports a mouse or trackpad on iPad: wheel scrolling, right and middle click
 - An external monitor as the VM's screen, at the monitor's resolution, with the
   iPhone or iPad as its trackpad (GNOME may need its resolution set by hand; see

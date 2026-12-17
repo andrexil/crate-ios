@@ -333,6 +333,21 @@ final class DisplayBridge: @unchecked Sendable {
         }
     }
 
+    /// The pen on the stylus tablet: positions 0 to 1 across the screen,
+    /// pressure 0 to 1, tilt components in -9000 to 9000, and whether the tip
+    /// touches the screen.
+    func pen(x: Double, y: Double, pressure: Double, tiltX: Int, tiltY: Int, touching: Bool) {
+        let x = max(0, min(1, x)), y = max(0, min(1, y))
+        let pressure = UInt32(max(0, min(1, pressure)) * 4095)
+        let tiltX = Int32(max(-9000, min(9000, tiltX)))
+        let tiltY = Int32(max(-9000, min(9000, tiltY)))
+        lock.withLock {
+            guard let machine else { return }
+            crate_input_pen(machine, UInt32(x * 32767), UInt32(y * 32767),
+                            pressure, tiltX, tiltY, touching)
+        }
+    }
+
     func scroll(dx: Int32, dy: Int32) {
         lock.withLock {
             guard let machine else { return }
