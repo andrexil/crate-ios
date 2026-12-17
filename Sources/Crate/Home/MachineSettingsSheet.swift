@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One VM's settings, from its card's menu: its vCPUs, memory, whether its
 /// Vulkan uses the GPU, and on iPhone Duo how its screen sits.
@@ -10,6 +11,7 @@ struct MachineSettingsSheet: View {
     let machine: Machine
 
     @Environment(MachineStore.self) private var store
+    @Environment(MachineRunner.self) private var runner
     @Environment(\.dismiss) private var dismiss
     @Environment(\.hasHinge) private var hasHinge
 
@@ -69,6 +71,10 @@ struct MachineSettingsSheet: View {
                 } footer: {
                     Text(venusFooter)
                 }
+
+                FolderSettings(machineID: machine.id,
+                               isDebian: machine.distributionID == Distribution.debian.id,
+                               running: runner.isRunning && runner.machineID == machine.id)
 
                 if hasHinge {
                     Section {
@@ -215,5 +221,78 @@ struct MachineSettingsSheet: View {
 
     private var current: Machine {
         store.machines.first { $0.id == machine.id } ?? machine
+    }
+}
+
+private struct FolderSettings: View {
+    let machineID: UUID
+    let isDebian: Bool
+    let running: Bool
+    @AppStorage private var saved: Data?
+    @State private var choosing = false
+    @State private var showError = false
+    @State private var setupCopied = false
+
+    init(machineID: UUID, isDebian: Bool, running: Bool) {
+        self.machineID = machineID
+        self.isDebian = isDebian
+        self.running = running
+        _saved = AppStorage(SharedFolder.key(for: machineID))
+    }
+
+    private var selectedFolder: SharedFolder? {
+        saved.flatMap { try? PropertyListDecoder().decode(SharedFolder.self, from: $0) }
+    }
+
+    var body: some View {
+        Section {
+            if saved != nil {
+                LabeledContent("Folder", value: selectedFolder?.name ?? "Choose the folder again")
+            }
+            Button(saved == nil ? "Choose Folder…" : "Change Folder…") { choosing = true }
+                .disabled(running)
+            if isDebian, let command = GuestFolderSetup.command {
+                Button("Copy Setup Command", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = command
+                    setupCopied = true
+                }
+                .disabled(selectedFolder == nil)
+            }
+            if saved != nil {
+                Button("Stop Sharing", role: .destructive) { SharedFolder.remove(for: machineID) }
+                    .disabled(running)
+            }
+        } header: {
+            Text("Shared Folder")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Linux can read and write the selected folder at \(GuestFolderMount.mountPoint).")
+                if running {
+                    Text("Shut down the VM to change the folder.")
+                }
+                if isDebian, selectedFolder != nil {
+                    Text("For an existing Debian VM, copy the setup command and run it in Crate’s Terminal to install davfs2 and check the mount.")
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
+            do {
+                try SharedFolder.select(result.get(), for: machineID)
+            } catch let error as NSError {
+                if error.domain != NSCocoaErrorDomain || error.code != NSUserCancelledError {
+                    showError = true
+                }
+            }
+        }
+        .alert("Couldn’t share this folder", isPresented: $showError) {
+            Button("OK") {}
+        } message: {
+            Text("Check that the folder is available in Files, then choose it again.")
+        }
+        .alert("Setup Command Copied", isPresented: $setupCopied) {
+            Button("OK") {}
+        } message: {
+            Text("Start Debian, then open Terminal from the VM menu and sign in. Touch and hold the terminal, choose Paste, and press Return.")
+        }
     }
 }

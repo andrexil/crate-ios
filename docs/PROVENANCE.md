@@ -16,6 +16,7 @@ down to the Rust libraries.
 | [StikJIT](https://github.com/StikDebug/StikJIT) | 2.0.1 | MPL-2.0 | its release's framework | `fetch-stikjit.sh` |
 | [idevice](https://github.com/jkcoxson/idevice) | 0.1.68 | MIT | its source | `build-idevice.sh`, one patch |
 | [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) | 1.18.0 | MIT | Swift package | Xcode |
+| [Go](https://go.dev/) and [x/net/webdav](https://pkg.go.dev/golang.org/x/net@v0.63.0/webdav) | Go toolchain and x/net v0.63.0 | BSD-3-Clause | Go standard library and checksummed Go module | `build-folder-server.sh` builds a static archive for the selected Apple platform |
 | [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) | 4.9.7 | BSD-3-Clause | its release's source | `build-slirp.sh` |
 | [GLib](https://gitlab.gnome.org/GNOME/glib) | 2.90.1 | LGPL-2.1-or-later | its release's source | `build-slirp.sh`, unmodified, a dynamic framework |
 | [libffi](https://github.com/libffi/libffi) | 3.5.2 | MIT | GLib's meson subproject | linked into GLib |

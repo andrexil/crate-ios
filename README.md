@@ -68,9 +68,18 @@ Linux images of your own, and other operating systems.
   iPhone or iPad as its trackpad (GNOME may need its resolution set by hand; see
   [Known issues](#known-issues))
 - iPhone Duo layouts that follow the fold
+- A folder from Files mounted read-write at `/mnt/ios` in Linux
 - The VM's serial console, a tab away from its desktop
 - JIT from crate's built-in StikJIT, or from StikDebug
 - Logs to share for bug reports, kept across a crash, with memory tracking
+
+### Mount a Files folder in Debian
+
+1. With the VM stopped, open **VM Settings → Shared Folder → Choose Folder** and select a directory in Files.
+2. For an existing Debian VM, tap **Copy Setup Command**. Start Debian, open **Terminal** in the VM menu, and sign in. Touch and hold the terminal, choose **Paste**, then press Return. The command uses one `sudo` invocation if it needs to install davfs2. It checks that `/mnt/ios` is mounted and verifies read/write access as your Linux user.
+3. Open `/mnt/ios` in Linux. The first access mounts the directory. New Debian VMs install davfs2 on first boot if they can reach Debian's package repositories. Use the setup command if that install failed or you want to check the share.
+
+Changes made in Files and Linux use the same folder. In Debian the share belongs to the catalog image's first user (UID 1000). Crate uses the guest network and a loopback-only WebDAV server. The guest needs systemd 254 or later, FUSE and the davfs2 mount helper. Shut down Linux before changing or removing the folder in VM Settings. **Stop Sharing** keeps the original files.
 
 ## Install
 
@@ -227,6 +236,10 @@ points) resizes its desktop as rotating or folding the iPhone would. Launched wi
 own GL messages; with `CRATE_LOG=debug`, its debug lines.
 
 ## Build
+
+Install Go 1.26 or later and XcodeGen with Icon Composer support (2.49.0 works).
+The app build compiles the folder server for the selected Apple platform. Set
+`GO` to the Go executable if Xcode cannot find it.
 
 The libraries go into `Frameworks/`, which isn't committed. This branch
 requires a checkout of the engine with `crate_config_add_audio` (the

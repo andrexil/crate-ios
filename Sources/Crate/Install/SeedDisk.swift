@@ -17,6 +17,7 @@ struct SeedDisk {
     let hostname: String
     let timeZone: String
     let vendorData: String?
+    let distributionID: String
 
     /// A user name Linux accepts: lowercase letters, digits, "_" and "-",
     /// starting with a letter or "_", at most 32 characters.
@@ -31,7 +32,7 @@ struct SeedDisk {
     }
 
     var userData: String {
-        """
+        let account = """
         #cloud-config
         hostname: \(hostname)
         users:
@@ -43,6 +44,18 @@ struct SeedDisk {
             passwd: "\(SHA512Crypt.hash(password))"
         ssh_pwauth: true
         timezone: \(timeZone)
+
+        """
+        guard distributionID == "debian" else { return account }
+        // The systemd mount runs as root. Keep the helper's setuid bit off.
+        return account + """
+        apt:
+          debconf_selections:
+            davfs2: "davfs2 davfs2/suid_file boolean false"
+        package_update: true
+        package_upgrade: false
+        packages:
+          - davfs2
 
         """
     }

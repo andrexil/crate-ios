@@ -34,6 +34,8 @@ final class MachineRunner {
     let display = DisplayBridge()
     private let audio = AudioBridge()
     private var machine: OpaquePointer?
+    private var folderSession: FolderShareSession?
+    var folderUnavailable = false
     /// What the VM was started from, to start it again when its guest
     /// restarts (`stopped`).
     private var current: (vm: Machine, region: crate_code_region, budget: CodeRegion)?
@@ -88,6 +90,8 @@ final class MachineRunner {
     /// as a serial line does across a reboot, its log included.
     private func launch(_ vm: Machine, region: crate_code_region, budget: CodeRegion, restart: Bool) {
         stopRequested = false
+        folderUnavailable = false
+        folderSession = nil
         if let old = machine {
             // Nothing may reach it once it's freed: the screen's touches and
             // typing go through the bridges.
@@ -126,8 +130,18 @@ final class MachineRunner {
         let context = Unmanaged.passUnretained(self).toOpaque()
         Task.detached(priority: .userInitiated) {
             let started = Date.now
+            let folder: FolderShareSession?
+            let folderFailed: Bool
+            do {
+                folder = try SharedFolder.saved(for: vm.id)?.open(for: vm.id)
+                folderFailed = false
+            } catch {
+                folder = nil
+                folderFailed = true
+                AppLog.write("files: the selected folder could not be opened")
+            }
             let result = Self.create(settings, region: region, console: console, display: display,
-                                     audio: audio, context: context)
+                                     audio: audio, context: context, mount: folder?.kernelArgument)
             await MainActor.run {
                 switch result {
                 case .success(let made) where self.stopRequested:
@@ -141,6 +155,8 @@ final class MachineRunner {
                     console.attach(machine: made)
                     display.attach(machine: made)
                     if crate_machine_start(made) == CRATE_OK {
+                        self.folderSession = folder
+                        self.folderUnavailable = folderFailed
                         AppLog.write(String(format: "vm: running, created in %.2f s", Date.now.timeIntervalSince(started)))
                         self.phase = .running
                         self.memoryLog.start()
@@ -274,7 +290,8 @@ final class MachineRunner {
 
     nonisolated private static func create(_ settings: Settings, region: crate_code_region,
                                            console: ConsoleBridge, display: DisplayBridge,
-                                           audio: AudioBridge, context: UnsafeMutableRawPointer) -> Created {
+                                           audio: AudioBridge, context: UnsafeMutableRawPointer,
+                                           mount: String?) -> Created {
         guard let config = crate_config_new("virt") else { return .failure("crate doesn't know the virt board.") }
         defer { crate_config_free(config) }
         func check(_ status: crate_status, _ what: String) -> String? {
@@ -287,7 +304,7 @@ final class MachineRunner {
             { check(crate_config_set_jit_region(config, region.executable, region.writable, region.size), "the code region") },
             { check(crate_config_set_kernel(config, settings.kernel), "the kernel") },
             { check(crate_config_set_initrd(config, settings.initrd), "the initrd") },
-            { check(crate_config_set_cmdline(config, settings.commandLine), "the kernel command line") },
+            { check(crate_config_set_cmdline(config, [settings.commandLine, mount].compactMap { $0 }.joined(separator: " ")), "the kernel command line") },
             { check(crate_config_add_disk(config, settings.disk, 0), "the disk") },
             {
                 guard let seed = settings.seed else { return nil }
@@ -347,6 +364,7 @@ final class MachineRunner {
         }
         AppLog.write("vm: \(text)")
         memoryLog.stop()
+        folderSession = nil
         #if DEBUG
         debugHooks.stop()
         #endif

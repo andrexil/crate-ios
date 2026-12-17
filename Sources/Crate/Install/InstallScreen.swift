@@ -446,7 +446,7 @@ struct AccountSheet: View {
                     Button("Install") {
                         onInstall(SeedDisk(user: user, password: password, hostname: hostname,
                                            timeZone: TimeZone.current.identifier,
-                                           vendorData: image.vendorData))
+                                           vendorData: image.vendorData, distributionID: image.distributionID))
                     }
                     .disabled(!userValid || password.isEmpty || !hostnameValid)
                 }

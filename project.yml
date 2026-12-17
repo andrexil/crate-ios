@@ -101,6 +101,11 @@ targets:
     # KosmicKrisp for Venus, by Scripts/build-kk.sh. They're for
     # iPhones only and crate opens them itself, so they're copied in, not linked;
     # without them the VM still runs, in 2D.
+    preBuildScripts:
+      - name: Build Files folder server
+        basedOnDependencyAnalysis: false
+        script: |
+          "$PROJECT_DIR/Scripts/build-folder-server.sh"
     postBuildScripts:
       - name: Embed GPU frameworks
         basedOnDependencyAnalysis: false
@@ -144,6 +149,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The code region is claimed in C (a `brk` with arguments in x0 and x1).
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Crate/JIT/Crate-Bridging-Header.h
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libCrateFolderShare.a" -framework Security -framework CoreFoundation -lresolv'
         # The GPU embed script reads Frameworks/GPU, outside the sandbox's inputs.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         TARGETED_DEVICE_FAMILY: "1,2"

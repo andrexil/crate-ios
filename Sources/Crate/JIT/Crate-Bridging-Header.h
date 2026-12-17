@@ -4,3 +4,7 @@
 
 #include "CodeRegion.h"
 #import "HelperLauncher.h"
+
+#include <stddef.h>
+int crate_share_start(const char *directory, char *endpoint, size_t capacity);
+void crate_share_stop(int handle);

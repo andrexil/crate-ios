@@ -65,6 +65,7 @@ final class MachineStore {
     /// Removes `machine` from the list and its files from the iPhone.
     func delete(_ machine: Machine) {
         machines.removeAll { $0.id == machine.id }
+        SharedFolder.remove(for: machine.id)
         GuestFiles(for: machine).remove()
     }
 

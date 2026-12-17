@@ -106,6 +106,14 @@ struct MachineScreen: View {
         // console included (ExternalDisplay).
         .background { ExternalDisplayRegistration(bridge: runner.display) }
         .preferredColorScheme(.dark)
+        .alert("Shared folder unavailable", isPresented: Binding(
+            get: { isThisMachine && runner.folderUnavailable },
+            set: { if !$0 { runner.folderUnavailable = false } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text("The VM started without the folder. After shutdown, choose the folder again in VM Settings.")
+        }
         // A VM that stopped, from here or by its guest shutting down, goes
         // back to Home. One that failed stays, to say what went wrong. One
         // whose guest restarted starts again here (MachineRunner), its desktop
