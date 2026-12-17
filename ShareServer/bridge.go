@@ -55,6 +55,24 @@ func crate_share_start(directory, endpoint *C.char, capacity C.size_t) C.int {
 	}
 }
 
+//export crate_share_set_clipboard
+func crate_share_set_clipboard(id C.int, utf8 *C.char, length C.size_t) C.int {
+	if uint64(length) > maxClipboardBytes || (utf8 == nil && length != 0) {
+		return 0
+	}
+	var text string
+	if length > 0 {
+		text = C.GoStringN(utf8, C.int(length))
+	}
+	active.Lock()
+	s := active.servers[int32(id)]
+	active.Unlock()
+	if s == nil || !s.setClipboard(text) {
+		return 0
+	}
+	return 1
+}
+
 //export crate_share_stop
 func crate_share_stop(id C.int) {
 	active.Lock()

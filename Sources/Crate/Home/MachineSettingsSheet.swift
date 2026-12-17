@@ -271,7 +271,7 @@ private struct FolderSettings: View {
                     Text("Shut down the VM to change the folder.")
                 }
                 if isDebian, selectedFolder != nil {
-                    Text("For an existing Debian VM, copy the setup command and run it in Crate’s Terminal to install davfs2 and check the mount.")
+                    Text("For an existing Debian VM, copy the setup command and run it in Crate’s Terminal to install davfs2, check the mount and add clipboard sync. Restart Debian after setup, then use the VM menu → Paste iPad Clipboard.")
                 }
             }
         }

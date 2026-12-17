@@ -32,6 +32,49 @@ type folderServer struct {
 	dav      *webdav.Handler
 	requests sync.RWMutex
 	stopped  bool
+	clipboard         sync.RWMutex
+	clipboardVersion  uint64
+	clipboardText     string
+}
+
+const maxClipboardBytes = 4 << 20
+
+// setClipboard stores the latest iPad pasteboard text for the guest helper.
+func (s *folderServer) setClipboard(text string) bool {
+	if len(text) > maxClipboardBytes {
+		return false
+	}
+	s.clipboard.Lock()
+	s.clipboardText = text
+	s.clipboardVersion++
+	s.clipboard.Unlock()
+	return true
+}
+
+// serveClipboard answers the guest clipboard sync endpoint, authenticated by
+// the session token in the same path prefix as the WebDAV share.
+func (s *folderServer) serveClipboard(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.EscapedPath() != "/"+s.token+"/.crate-clipboard" {
+		return false
+	}
+	if r.Method != "GET" && r.Method != "HEAD" {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return true
+	}
+	s.clipboard.RLock()
+	version, text := s.clipboardVersion, s.clipboardText
+	s.clipboard.RUnlock()
+	h := w.Header()
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Crate-Clipboard-Version", strconv.FormatUint(version, 10))
+	h.Set("Content-Length", strconv.Itoa(len(text)))
+	w.WriteHeader(http.StatusOK)
+	if r.Method == "GET" {
+		_, _ = io.WriteString(w, text)
+	}
+	return true
 }
 
 func startFolder(directory string) (*folderServer, error) {
@@ -105,6 +148,13 @@ func (s *folderServer) overlaps(a, b string) bool {
 func (s *folderServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.requests.RLock()
 	defer s.requests.RUnlock()
+	if s.stopped {
+		http.NotFound(w, r)
+		return
+	}
+	if s.serveClipboard(w, r) {
+		return
+	}
 	src, ok := s.authorize(r.URL)
 	if !ok || s.stopped {
 		http.NotFound(w, r)

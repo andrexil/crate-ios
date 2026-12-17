@@ -72,6 +72,44 @@ func TestWebDAVFolder(t *testing.T) {
 	}
 }
 
+func TestClipboard(t *testing.T) {
+	s, _, _ := fixture(t)
+	if !s.setClipboard("hello <&> ü") {
+		t.Fatal("clipboard update refused")
+	}
+	res := request(s, "GET", "/"+s.token+"/.crate-clipboard", "", nil)
+	if res.Code != 200 || res.Body.String() != "hello <&> ü" {
+		t.Fatalf("clipboard GET: %d %q", res.Code, res.Body.String())
+	}
+	if got := res.Header().Get("X-Crate-Clipboard-Version"); got != "1" {
+		t.Fatalf("version header = %q", got)
+	}
+	res = request(s, "GET", "/"+s.token+"/.crate-clipboard", "", nil)
+	if res.Code != 200 || res.Header().Get("X-Crate-Clipboard-Version") != "1" {
+		t.Fatalf("unchanged clipboard version: %q", res.Header().Get("X-Crate-Clipboard-Version"))
+	}
+	if !s.setClipboard("hello <&> ü") {
+		t.Fatal("second clipboard update refused")
+	}
+	res = request(s, "GET", "/"+s.token+"/.crate-clipboard", "", nil)
+	if res.Header().Get("X-Crate-Clipboard-Version") != "2" {
+		t.Fatalf("repeated clipboard text should still increment: %q", res.Header().Get("X-Crate-Clipboard-Version"))
+	}
+	if res = request(s, "POST", "/"+s.token+"/.crate-clipboard", "x", nil); res.Code != 405 {
+		t.Fatalf("clipboard POST = %d", res.Code)
+	}
+	if res = request(s, "GET", "/wrongtokens/wrongtokens/wrongtokens/wrongtokens/wrongtokens/.crate-clipboard", "", nil); res.Code == 200 {
+		t.Fatal("clipboard accepted a wrong token")
+	}
+	if s.setClipboard(strings.Repeat("x", maxClipboardBytes+1)) {
+		t.Fatal("clipboard accepted too-large text")
+	}
+	// The ordinary WebDAV file named like the endpoint stays unreachable.
+	if res = request(s, "GET", "/"+s.token+"/.crate-clipboard/file", "", nil); res.Code == 200 {
+		t.Fatal("clipboard endpoint exposed a path")
+	}
+}
+
 func TestConfinement(t *testing.T) {
 	s, dir, mount := fixture(t)
 	outside := t.TempDir()

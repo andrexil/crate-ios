@@ -185,6 +185,14 @@ final class MachineRunner {
         }
     }
 
+    /// Sends iPad clipboard text to the running VM's clipboard server, for
+    /// the guest helper to put on Debian's clipboard. False when the VM has
+    /// no shared folder session.
+    @discardableResult
+    func sendClipboard(_ text: String) -> Bool {
+        folderSession?.setClipboard(text) ?? false
+    }
+
     /// Stops the VM at once, as pulling the plug does: crate's virt board has
     /// no power button yet to ask the guest to shut down. While the machine
     /// is still being made (starting, or starting again after its guest

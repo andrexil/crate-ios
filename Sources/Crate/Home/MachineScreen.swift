@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import SwiftUI
+import UIKit
 
 /// A VM, full screen. With JIT on it boots in crate and shows either its screen
 /// or its console, a terminal on the serial port, with a switch between them.
@@ -53,6 +54,9 @@ struct MachineScreen: View {
     /// The display's white flash as a screenshot is taken.
     @State private var flash = false
 
+    /// A message shown after sending or failing to send the iPad clipboard.
+    @State private var clipboardMessage = ""
+    @State private var showingClipboard = false
     /// The VM's screen, or its console.
     enum Showing: Hashable {
         case display
@@ -113,6 +117,11 @@ struct MachineScreen: View {
             Button("OK") {}
         } message: {
             Text("The VM started without the folder. After shutdown, choose the folder again in VM Settings.")
+        }
+        .alert("Clipboard", isPresented: $showingClipboard) {
+            Button("OK") {}
+        } message: {
+            Text(clipboardMessage)
         }
         // A VM that stopped, from here or by its guest shutting down, goes
         // back to Home. One that failed stays, to say what went wrong. One
@@ -243,12 +252,35 @@ struct MachineScreen: View {
                 showsKeyboard.toggle()
             }
             screenshotButton
+            Button("Paste iPad Clipboard", systemImage: "doc.on.clipboard") { pasteClipboard() }
+                .disabled(!runner.isRunning)
             Button("Terminal", systemImage: "apple.terminal") { showing = .console }
         } else {
             Button("Desktop", systemImage: "display") { showing = .display }
         }
         Divider()
         Button("Stop VM", systemImage: "stop.fill", role: .destructive) { confirmingStop = true }
+    }
+
+    /// Reads text from the iPad clipboard and publishes it to the running VM,
+    /// where the guest helper puts it on Debian's clipboard.
+    private func pasteClipboard() {
+        guard let text = UIPasteboard.general.string, !text.isEmpty else {
+            clipboardMessage = "The iPad clipboard has no text. Copy some text first, then try again."
+            showingClipboard = true
+            return
+        }
+        guard text.utf8.count <= 4 << 20 else {
+            clipboardMessage = "That clipboard text is over 4 MB. Copy a smaller selection."
+            showingClipboard = true
+            return
+        }
+        if runner.sendClipboard(text) {
+            clipboardMessage = "Sent the iPad clipboard to \(machine.name). Wait a second, then paste in Debian."
+        } else {
+            clipboardMessage = "The VM has no shared folder session. Select a folder in VM Settings → Shared Folder and start the VM first."
+        }
+        showingClipboard = true
     }
 
     /// The display's screen as it is now, into Photos, with a flash over the

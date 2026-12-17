@@ -69,6 +69,7 @@ Linux images of your own, and other operating systems.
   [Known issues](#known-issues))
 - iPhone Duo layouts that follow the fold
 - A folder from Files mounted read-write at `/mnt/ios` in Linux
+- Copy text from the iPad clipboard into Debian's clipboard (VM menu → Paste iPad Clipboard)
 - The VM's serial console, a tab away from its desktop
 - JIT from crate's built-in StikJIT, or from StikDebug
 - Logs to share for bug reports, kept across a crash, with memory tracking
@@ -80,6 +81,8 @@ Linux images of your own, and other operating systems.
 3. Open `/mnt/ios` in Linux. The first access mounts the directory. New Debian VMs install davfs2 on first boot if they can reach Debian's package repositories. Use the setup command if that install failed or you want to check the share.
 
 Changes made in Files and Linux use the same folder. In Debian the share belongs to the catalog image's first user (UID 1000). Crate uses the guest network and a loopback-only WebDAV server. The guest needs systemd 254 or later, FUSE and the davfs2 mount helper. Shut down Linux before changing or removing the folder in VM Settings. **Stop Sharing** keeps the original files.
+
+The setup command also installs a small clipboard helper (`curl`, `wl-clipboard`, `xclip`) and an XDG autostart entry. After setup, restart Debian (or log out and back in). To copy text from the iPad into Linux: copy it on the iPad, then open crate's full-screen VM menu → **Paste iPad Clipboard**. Within about a second it is on Debian's desktop clipboard; paste it in any app or terminal. Only text is copied this way (use the shared folder for files); the button requires the VM to be running with a Shared Folder selected.
 
 ## Install
 

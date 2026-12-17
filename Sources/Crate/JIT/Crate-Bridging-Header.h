@@ -7,4 +7,5 @@
 
 #include <stddef.h>
 int crate_share_start(const char *directory, char *endpoint, size_t capacity);
+int crate_share_set_clipboard(int handle, const char *utf8, size_t length);
 void crate_share_stop(int handle);

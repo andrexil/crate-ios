@@ -73,6 +73,13 @@ final class FolderShareSession {
         self.kernelArgument = argument
     }
 
+    /// Publish iPad clipboard text for this boot's guest clipboard helper.
+    @discardableResult
+    func setClipboard(_ text: String) -> Bool {
+        guard text.utf8.count <= 4 << 20 else { return false }
+        return text.withCString { crate_share_set_clipboard(handle, $0, text.utf8.count) != 0 }
+    }
+
     deinit {
         let handle = handle, directory = directory
         DispatchQueue.global(qos: .utility).async {
